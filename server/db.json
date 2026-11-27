@@ -1,0 +1,21 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Demo User",
+      "email": "demo@cineverse.com",
+      "password": "123456",
+      "avatar": null
+    },
+    {
+      "name": "Dcd",
+      "email": "demo1@cineverse.com",
+      "password": "123456",
+      "avatar": null,
+      "id": 2
+    }
+  ],
+  "reviews": [],
+  "watchlist": [],
+  "watched": []
+}
