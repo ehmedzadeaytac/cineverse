@@ -26,6 +26,8 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
+      "expo-image-picker",
+"expo-notifications",
       [
         "expo-splash-screen",
         {

@@ -10,7 +10,6 @@ type RecentRow = {
   vote_average: number;
 };
 
-// Cədvəl dəyişəndə xəbər almaq istəyən ekranlar
 const listeners = new Set<() => void>();
 
 export function subscribeRecent(listener: () => void): () => void {

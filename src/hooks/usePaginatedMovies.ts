@@ -11,7 +11,6 @@ export function usePaginatedMovies(fetcher: Fetcher) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Siyahını 1-ci səhifədən yenidən yükləyir (məzmun görünməyə davam edir)
   const refresh = useCallback(async () => {
     try {
       setError(null);
@@ -36,7 +35,6 @@ export function usePaginatedMovies(fetcher: Fetcher) {
     reload();
   }, [reload]);
 
-  // Növbəti səhifəni əlavə edir
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || page >= totalPages) return;
 

@@ -22,7 +22,6 @@ export async function getMovieDetails(
     },
   });
 
-  // Seçilmiş dildə təsvir yoxdursa, ingilis variantını götür
   if (!data.overview) {
     try {
       const { data: english } = await tmdb.get<MovieDetails>(`/movie/${id}`, {
@@ -30,7 +29,6 @@ export async function getMovieDetails(
       });
       data.overview = english.overview ?? "";
     } catch {
-      // ingilis variantı da alınmadısa, təsvir boş qalır
     }
   }
 

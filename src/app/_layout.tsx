@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { LibraryProvider } from "@/context/LibraryContext";
 
 function RootNavigator() {
   const { colors, isDark } = useTheme();
@@ -65,7 +66,9 @@ export default function RootLayout() {
       <LanguageProvider>
         <OnboardingProvider>
           <AuthProvider>
-            <RootNavigator />
+            <LibraryProvider>
+              <RootNavigator />
+            </LibraryProvider>
           </AuthProvider>
         </OnboardingProvider>
       </LanguageProvider>

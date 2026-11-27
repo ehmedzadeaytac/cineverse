@@ -1,16 +1,20 @@
-import { BACKDROP_BASE_URL, IMAGE_BASE_URL } from "@/api/tmdb";
 import { getMovieDetails } from "@/api/movieDetails";
+import { BACKDROP_BASE_URL, IMAGE_BASE_URL } from "@/api/tmdb";
 import { ErrorView } from "@/components/ErrorView";
+import { StarRating } from "@/components/StarRating";
 import { useLanguage } from "@/context/LanguageContext";
+import { useLibrary } from "@/context/LibraryContext";
 import { useTheme } from "@/context/ThemeContext";
 import type { MovieDetails } from "@/types/movieDetails";
 import { getTmdbLocale } from "@/utils/tmdbLocale";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Animated,
   FlatList,
   Image,
   Linking,
@@ -22,11 +26,75 @@ import {
   View,
 } from "react-native";
 
+type ActionButtonProps = {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  active: boolean;
+  onPress: () => void;
+};
+
+
+function ActionButton({ label, icon, active, onPress }: ActionButtonProps) {
+  const { colors } = useTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const handlePress = () => {
+    Animated.sequence([
+      Animated.timing(scale, {
+        toValue: 1.12,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    onPress();
+  };
+
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+      <Pressable
+        onPress={handlePress}
+        style={[
+          styles.actionButton,
+          {
+            backgroundColor: active ? colors.primary : colors.surface,
+            borderColor: active ? colors.primary : colors.border,
+          },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={20}
+          color={active ? "#FFFFFF" : colors.text}
+        />
+        <Text
+          numberOfLines={1}
+          style={{
+            color: active ? "#FFFFFF" : colors.text,
+            fontWeight: "700",
+            marginLeft: 6,
+            fontSize: 13,
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 export default function MovieDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const { width, height } = useWindowDimensions();
+  const { myReviews, isInWatchlist, isWatched, toggleWatchlist, toggleWatched } =
+    useLibrary();
   const isLandscape = width > height;
 
   const [movie, setMovie] = useState<MovieDetails | null>(null);
@@ -86,11 +154,41 @@ export default function MovieDetailsScreen() {
   const cast = (movie.credits?.cast ?? []).slice(0, 15);
   const year = movie.release_date ? movie.release_date.slice(0, 4) : "";
 
+  const summary = {
+    id: movie.id,
+    title: movie.title,
+    poster_path: movie.poster_path,
+    vote_average: movie.vote_average,
+  };
+  const genreNames = movie.genres.map((genre) => genre.name);
+  const myReview = myReviews.find((review) => review.movieId === movie.id);
+
+  const showNetworkError = () => Alert.alert(t("error"), t("networkError"));
+
+  const onToggleWatchlist = () => {
+    toggleWatchlist(summary, genreNames).catch(showNetworkError);
+  };
+
+  const onToggleWatched = () => {
+    toggleWatched(summary, genreNames).catch(showNetworkError);
+  };
+
   const openTrailer = () => {
     if (!trailer) return;
     Linking.openURL(`https://www.youtube.com/watch?v=${trailer.key}`).catch(
       (e) => console.warn("Could not open trailer", e),
     );
+  };
+
+  const openReviews = () => {
+    router.push({
+      pathname: "/reviews/[movieId]",
+      params: {
+        movieId: String(movie.id),
+        title: movie.title,
+        poster: movie.poster_path ?? "",
+      },
+    });
   };
 
   const backdropHeight = isLandscape ? 200 : 230;
@@ -101,7 +199,7 @@ export default function MovieDetailsScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ paddingBottom: 40 }}
     >
-      {/* Arxa fon şəkli */}
+     
       <View style={{ height: backdropHeight }}>
         {movie.backdrop_path ? (
           <Image
@@ -120,7 +218,6 @@ export default function MovieDetailsScreen() {
         />
       </View>
 
-      {/* Poster + əsas məlumat */}
       <View style={styles.headerRow}>
         {movie.poster_path ? (
           <Image
@@ -168,7 +265,6 @@ export default function MovieDetailsScreen() {
         </View>
       </View>
 
-      {/* Janrlar */}
       {movie.genres.length > 0 && (
         <View style={styles.genres}>
           {movie.genres.map((genre) => (
@@ -187,8 +283,28 @@ export default function MovieDetailsScreen() {
         </View>
       )}
 
-      {/* Trailer */}
-      <View style={styles.section}>
+      <View style={[styles.section, styles.actionRow]}>
+        <ActionButton
+          label={
+            isInWatchlist(movie.id) ? t("inWatchlist") : t("addToWatchlist")
+          }
+          icon={isInWatchlist(movie.id) ? "bookmark" : "bookmark-outline"}
+          active={isInWatchlist(movie.id)}
+          onPress={onToggleWatchlist}
+        />
+        <ActionButton
+          label={isWatched(movie.id) ? t("watchedDone") : t("markWatched")}
+          icon={
+            isWatched(movie.id)
+              ? "checkmark-circle"
+              : "checkmark-circle-outline"
+          }
+          active={isWatched(movie.id)}
+          onPress={onToggleWatched}
+        />
+      </View>
+
+      <View style={[styles.section, { marginTop: 12 }]}>
         <Pressable
           onPress={openTrailer}
           disabled={!trailer}
@@ -216,7 +332,35 @@ export default function MovieDetailsScreen() {
         </Pressable>
       </View>
 
-      {/* Təsvir */}
+      <View style={[styles.section, { marginTop: 12 }]}>
+        <Pressable
+          onPress={openReviews}
+          style={[
+            styles.reviewsButton,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="chatbubbles-outline" size={22} color={colors.text} />
+
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ color: colors.text, fontWeight: "700" }}>
+              {t("reviews")}
+            </Text>
+
+            {myReview ? (
+              <View style={{ marginTop: 4 }}>
+                <StarRating value={myReview.rating} size={14} />
+              </View>
+            ) : (
+              <Text style={{ color: colors.muted, marginTop: 2, fontSize: 13 }}>
+                {t("writeReview")}
+              </Text>
+            )}
+          </View>
+
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
+      </View>
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           {t("overview")}
@@ -226,7 +370,6 @@ export default function MovieDetailsScreen() {
         </Text>
       </View>
 
-      {/* Aktyorlar */}
       {cast.length > 0 && (
         <View style={{ marginTop: 24 }}>
           <Text
@@ -351,12 +494,32 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginBottom: 10,
   },
+  actionRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   trailerButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
     borderRadius: 12,
+  },
+  reviewsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   castItem: {
     width: 90,
